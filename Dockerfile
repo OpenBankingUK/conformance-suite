@@ -49,7 +49,7 @@ FROM alpine:latest AS certs
 RUN apk add --no-cache --update --upgrade ca-certificates
 
 # Final image to run the binary
-FROM alpine:3.24.3
+FROM alpine:3.25.0
 RUN apk add --no-cache --update --upgrade \
     bash \
     coreutils \
