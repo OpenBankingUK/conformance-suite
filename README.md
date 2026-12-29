@@ -162,7 +162,7 @@ There is the ability to enhance logging by setting any of the following env vari
 
 ---
 
-For support on using the suite use the [Open Banking Help Centre](https://openbanking.atlassian.net/servicedesk/customer/portals).
+For support on using the suite, contact the [OBL Service Desk](https://directory.openbanking.org.uk/obieservicedesk/s/).
 
 ## Licensing
 
