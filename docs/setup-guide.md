@@ -81,52 +81,41 @@ under the Certificates tab:
 
 ## Step 2: Add Functional Conformance Suite Server Certificates
 
-The suite runs on https using localhost, you can trust the certificate or add as an exception.
+The local Docker setup uses `https://127.0.0.1:8443`. Your browser may prompt you to trust the
+[FCS server certificate](../certs/conformancesuite_cert.pem) for this address.
 
-Certificates and be downloaded [https://github.com/OpenBankingUK/conformance-suite/tree/develop/certs](here).
+## Step 3: Download and run the Functional Conformance Suite
 
-## Step 3: Download the Functional Conformance Suite
+For certification, use the unmodified `openbanking/conformance-suite` image from Docker Hub. Copy the exact tag from the
+[latest stable GitHub release](https://github.com/OpenBankingUK/conformance-suite/releases/latest), including the leading `v`.
+Replace `v1.12.0` below if the release tag has changed. Docker Hub does not publish a `latest` tag for this image.
+Use a beta only if OBL has explicitly approved it for your FCS v1 certification.
 
-The following command will download the latest FCS image from docker hub and run it. You may need to login to Docker Hub
-at this point by running `docker login`.
-
-### Production
-
-```sh
-docker run --rm -it -p 8443:8443 -e LOG_LEVEL=debug -e LOG_TRACER=true -e LOG_HTTP_TRACE=true "openbanking/conformance-suite:v1.6.3"
-```
-
-*Please substitute the container version (1.6.3 in this example) with the version of the latest stable release.*
-
-### Production - JWS signatures disabled (for testing purposes only)
+Keep JWS signing enabled for certification. This is the default; leave `DISABLE_JWS` unset.
 
 ```sh
-docker run --rm -it -p 8443:8443 -e LOG_LEVEL=debug -e LOG_TRACER=true -e LOG_HTTP_TRACE=true -e DISABLE_JWS=TRUE "openbanking/conformance-suite:v1.6.3"
+FCS_IMAGE=openbanking/conformance-suite:v1.12.0
+docker pull "$FCS_IMAGE"
 ```
 
-### Non-production run
+In the same shell, run the following command or use the proxy alternative below:
 
 ```sh
-docker run --rm -it -p 8443:8443 -e LOG_LEVEL=debug -e LOG_TRACER=true -e LOG_HTTP_TRACE=true -e DISABLE_JWS=TRUE "openbanking/conformance-suite:latest"
+docker run --rm -it -p 127.0.0.1:8443:8443 "$FCS_IMAGE"
 ```
+
+Once the server starts, open [https://127.0.0.1:8443](https://127.0.0.1:8443) in your browser.
 
 ### Proxy usage
 
-Since 1.7.6 FCS allows setting up proxy via environment variables which can be set in the docker command.
-Supported environment variables: `HTTPS_PROXY`, `HTTP_PROXY`
+If FCS needs a proxy, export `HTTPS_PROXY` and, if needed, `HTTP_PROXY` in your shell. Pass them to the container with `-e`:
 
 ```sh
-docker run --env HTTPS_PROXY="http://{username}:{password}@{URL}" --rm -it -p 8443:8443 openbanking/conformance-suite:latest
+docker run --rm -it -p 127.0.0.1:8443:8443 -e HTTPS_PROXY -e HTTP_PROXY "$FCS_IMAGE"
 ```
 
-The FCS performs a version update check when starting by making a HTPP request to GitHub. By default, when specifying a proxy this request is also proxied. If you would like to use a non-proxied (e.g. direct) connection for this check, please use this flag: `-e PROXY_VERSION_CHECK=false`
-
-```sh
-docker run --env HTTPS_PROXY="http://{username}:{password}@{URL}" -e PROXY_VERSION_CHECK=false --rm -it -p 8443:8443 openbanking/conformance-suite:latest
-```
-
-
-If all goes well you should be able to launch the FCS UI from you browser via `https://0.0.0.0:8443`
+The startup version check uses the HTTPS proxy by default. To connect directly to GitHub for this check only,
+add `-e PROXY_VERSION_CHECK=false` before `"$FCS_IMAGE"`.
 
 ### Dynamic Resource Allocation
 
@@ -139,25 +128,6 @@ When this flag is active, for each token obtained, an additional call is made to
 The first account number in this list is used to as the account resource id for the tests associated with the specific token.
 
 This is a new feature, and as such will rely on feedback from ASPSPs to align with variations in Dynamic Resource Allocation implementations.
-
-### Optional - Docker Content Trust (recommended)
-
-Docker Content Trust *(DCT)* ensures that all content is securely received and verified. Open Banking cryptographically signs the images upon completion of a satisfactory image check, so that implementers can verify and trust certified content.
-
-To verify the content has not been tampered with you can you the `DOCKER_CONTENT_TRUST` flaG. For example:
-
-    DOCKER_CONTENT_TRUST=1 docker pull openbanking/conformance-suite:TAG
-    DOCKER_CONTENT_TRUST=1 docker RUN openbanking/conformance-suite:TAG
-
-Alternatively, you can set DCT with an environmental variable. `export DOCKER_CONTENT_TRUST=1`
-
-Once DCT is enabled remote trust is checked on every pull request. If no trust data for a tag is found you will be presented with an error.
-
-    export DOCKER_CONTENT_TRUST=1
-    docker pull openbanking/conformance-suite:TAG
-    Error: remote trust data does not exist for docker.io/openbanking/conformance-suite: notary.docker.io does not have trust data for docker.io/openbanking/conformance-suite
-
-[More on Docker Content Trust](docs/docker_content_trust.md)
 
 ## Step 4: Config & Run the Functional Conformance Suite
 
@@ -186,7 +156,7 @@ Select the Ozone PSU template.
 	* Authorization Endpoint: _pre-populated value ok_
 	* Resource Base URL: `https://ob19-rs1.o3bank.co.uk:4501`
 	* Issuer: _pre-populated value ok_
-	* Redirect URL: `https://0.0.0.0:8443/conformancesuite/callback`
+	* Redirect URL: `https://127.0.0.1:8443/conformancesuite/callback` (must match the URL registered in Step 1)
 	* Use NON OB Directory: false (not checked)
 * Payments
 	* Frequency: `EvryDay`
@@ -224,7 +194,7 @@ The following hosts are required to be accessible for the Functional Conformance
 | TCP, HTTPS | modelobankauth2018.o3bank.co.uk | 4101 | Only required when testing against Ozone Model Bank.
 | TCP, HTTPS | modelo2018.o3bank.co.uk | 4201,4501 | Only required when testing against Ozone Model Bank.
 | TCP, HTTPS | github.map.fastly.net | 443 | DNS Alias for `raw.githubusercontent.com` - CDN to access OBIE Swagger spec files.
-| TCP, HTTPS | api.bitbucket.org | 443 | Used to get version information for Conformance Suite - Update available check.
+| TCP, HTTPS | api.github.com | 443 | Used by FCS to check for updates at startup.
 | TCP, HTTPS | production.cloudflare.docker.com | 443 | Access to Docker repository.
 | TCP, HTTPS | registry-1.docker.io | 443 | Access to Docker repository.
 | TCP, HTTPS | auth.docker.io | 443 | Authenticating with Docker Hub.
